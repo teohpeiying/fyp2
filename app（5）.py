@@ -1183,3 +1183,4 @@ st.sidebar.markdown(
     f'{last["result"].title() if last else "—"}</b></div></details></div>', unsafe_allow_html=True)
 st.sidebar.button('Sign out', icon=':material/logout:', on_click=sign_out, key='signout_sidebar',
                   use_container_width=True)
+
