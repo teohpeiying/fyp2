@@ -47,12 +47,15 @@ DESIGNS = {
              'accent_text': '#5B9BFF', 'ok': '#22C55E', 'ok_soft': '#0F2E21', 'bad': '#F05252', 'bad_soft': '#3A1518',
              'warn': '#F59E0B', 'on_status': '#FFFFFF', 'chip': '#18263C', 'curve2': '#C9D3E1',
              'shadow': '0 1px 2px rgba(0,0,0,.25)'},
-    'light': {'bg': '#F4F6FA', 'panel': '#FFFFFF', 'panel2': '#F1F4F8', 'border': '#C3CDDA', 'divider': '#DCE3EC',
+    'light': {'bg': '#F4F6FA', 'panel': '#FFFFFF', 'panel2': '#F1F4F8', 'border': '#E1E7EF', 'divider': '#EDF1F6',
               'text': '#0F1B2D', 'muted': '#5A6A80', 'faint': '#8C99AB', 'accent': '#1463F3', 'accent_soft': '#E8F0FE',
               'accent_text': '#1463F3', 'ok': '#16A34A', 'ok_soft': '#DCFCE7', 'bad': '#DC2626', 'bad_soft': '#FEE2E2',
               'warn': '#D97706', 'on_status': '#FFFFFF', 'chip': '#EEF2F7', 'curve2': '#5A6A80',
-              'shadow': '0 1px 2px rgba(16,24,40,.06), 0 2px 8px rgba(16,24,40,.06)'},
+              'input': '#F1F4F8', 'input_border': '#D5DDE8',
+              'shadow': '0 2px 8px rgba(16,24,40,.05), 0 1px 2px rgba(16,24,40,.05)'},
 }
+# Light theme as drawn in Figma; the sign-in page always uses it
+LIGHT = DESIGNS['light']
 SIDEBAR = {'bg': '#0B1A33', 'bg2': '#0A1528', 'text': '#FFFFFF', 'muted': '#C3CEDE', 'faint': '#8091AB',
            'hover': 'rgba(255,255,255,.06)', 'active': '#1652D6', 'active_border': '#2E6BEA',
            'panel': 'rgba(255,255,255,.03)', 'border': '#22324D', 'ok': '#34D399', 'bad': '#F87171'}
@@ -66,7 +69,8 @@ st.set_page_config(page_title='Antenna PUF Authentication', page_icon='📡', la
 # Light mode: text boxes and dropdowns get a visible outline (Streamlit draws them as a grey fill only)
 LIGHT_INPUTS = (f'[data-testid="stTextInputRootElement"], [data-testid="stSelectbox"] [role="group"], '
                 f'[data-testid="stMultiSelect"] [role="group"], [data-testid="stDateInputField"], '
-                f'[data-baseweb="textarea"] {{ border: 1px solid {COL["border"]} !important; }}'
+                f'[data-baseweb="textarea"] {{ border: 1px solid {COL["input_border"]} !important; '
+                f'background: {COL["input"]} !important; border-radius: 8px; }}'
                 if _theme == 'light' else '')
 
 st.markdown(f"""
@@ -1281,129 +1285,77 @@ def find_operator(who):
     return next((k for k, v in OPERATORS.items() if who and v.get('email', '').lower() == who), None)
 
 
-def _login_curves():
-    """Decorative S11 sweeps for the sign-in panel: glowing blue enrolled curves + one amber device curve."""
-    x = np.linspace(0, 1, 220)
-
-    def path(c, d, w, d2=0.0, c2=0.0):
-        y = 40 + d * np.exp(-((x - c) / w) ** 2) + d2 * np.exp(-((x - c2) / 0.025) ** 2) + 1.2 * np.sin(x * 12)
-        return 'M' + ' L'.join(f'{xi * 420:.1f},{yi:.1f}' for xi, yi in zip(x, y))
-    faint = ''.join(f'<path d="{path(c, 70 + 16 * (i % 3), 0.032 + 0.006 * (i % 2))}" stroke="#3B82F6" '
-                    f'stroke-opacity="{0.45 + 0.08 * (i % 3):.2f}" stroke-width="1.4"/>'
-                    for i, c in enumerate(np.linspace(0.28, 0.62, 9)))
-    main = f'<path d="{path(0.53, 108, 0.03, 40, 0.45)}" stroke="#F5A524" stroke-width="2.6"/>'
-    return ('<svg class="curves" viewBox="0 0 420 175" width="100%" fill="none" stroke-linejoin="round" '
-            'stroke-linecap="round"><defs><filter id="glow" x="-10%" y="-40%" width="120%" height="180%">'
-            '<feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/>'
-            f'<feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#glow)">{faint}{main}</g></svg>')
-
-
-def _login_network():
-    """Faint constellation pattern behind the sign-in panel (fixed seed, so it never changes)."""
-    rng = np.random.default_rng(7)
-    pts = rng.uniform([0, 0], [700, 1000], size=(70, 2))
-    lines = ''.join(f'<line x1="{a[0]:.0f}" y1="{a[1]:.0f}" x2="{b[0]:.0f}" y2="{b[1]:.0f}"/>'
-                    for i, a in enumerate(pts) for b in pts[i + 1:] if np.hypot(*(a - b)) < 120)
-    dots = ''.join(f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{1 + (i % 3) * 0.6:.1f}"/>' for i, p in enumerate(pts))
-    return (f'<svg class="net" viewBox="0 0 700 1000" preserveAspectRatio="xMidYMid slice">'
-            f'<g stroke="#60A5FA" stroke-opacity=".10" stroke-width="1">{lines}</g>'
-            f'<g fill="#93C5FD" fill-opacity=".35">{dots}</g></svg>')
-
-
 def login_page():
-    mono = "'IBM Plex Mono', Consolas, monospace"
-    # The sign-in page is always dark, whatever the app theme
-    L = {'panel': '#151A24', 'panel2': '#181E2A', 'input': '#0E131D', 'line': '#2A3346', 'text': '#F1F5FB',
-         'muted': '#A7B4C7', 'faint': '#6F8098', 'blue': '#3B82F6', 'blue_text': '#60A5FA', 'amber': '#F5A524'}
+    # The sign-in page always uses the light design, whatever the app theme:
+    # one centred card, navy brand half on the left, white form half on the right
+    L = LIGHT
     st.markdown(f"""<style>
 section[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"],
 [data-testid="stHeaderLogo"], header img {{ display: none; }}
-.stApp {{ background: {L['panel']}; }}
-.block-container {{ padding: 0 !important; max-width: none !important; }}
+.stApp {{ background: {L['bg']}; }}
+.block-container {{ padding: 0 16px 48px !important; max-width: none !important; }}
 [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] style) {{ display: none; }}   /* CSS-only blocks take no space */
-[data-testid="stHorizontalBlock"]:has(.login-brand) {{ gap: 0 !important; min-height: 100vh; align-items: stretch; }}
-[data-testid="stHorizontalBlock"]:has(.login-brand) > [data-testid="stColumn"]:last-child {{
-    display: flex; flex-direction: column; justify-content: center;
-    background: linear-gradient(180deg, {L['panel2']}, {L['panel']}); border-left: 1px solid #1F2737; }}
-[data-testid="stHorizontalBlock"]:has(.login-brand) > [data-testid="stColumn"]:last-child > [data-testid="stVerticalBlock"] {{
-    justify-content: center; }}
+.st-key-login_card {{ max-width: 1216px; width: 100%; margin: max(48px, 12vh) auto 0; }}
+.st-key-login_card [data-testid="stHorizontalBlock"] {{ gap: 0 !important; align-items: stretch; }}
+.st-key-login_card [data-testid="stColumn"] {{ min-height: 470px; }}
+.st-key-login_card [data-testid="stColumn"]:last-child {{ background: {L['panel']}; border: 1px solid {L['border']};
+    border-left: 0; border-radius: 0 14px 14px 0; box-shadow: {L['shadow']}; }}
 
 /* left: brand panel */
-:root {{ --login-box: 600px; }}   /* both halves use this height, centred, so their tops line up */
-.login-brand {{ position: relative; overflow: hidden; min-height: 100vh; box-sizing: border-box; padding: 40px 64px;
-                display: flex; flex-direction: column;
-                background: radial-gradient(ellipse at 30% 75%, rgba(37,99,235,.28), transparent 55%),
-                            radial-gradient(ellipse at 90% 15%, rgba(37,99,235,.18), transparent 50%),
-                            linear-gradient(160deg, #0B1A36 0%, #081227 55%, #050B19 100%); }}
-.login-brand .net {{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }}
-.login-brand > div {{ position: relative; }}
-.login-brand .top {{ position: absolute !important; top: 40px; left: 64px; display: flex; align-items: center; gap: 12px;
-                     color: {L['amber']}; font-weight: 700; font-size: 18px; letter-spacing: .02em; }}
-.login-brand .top span {{ color: {L['muted']}; font-weight: 400; font-size: 15px; margin-left: 8px; letter-spacing: 0; }}
-.login-brand .mid {{ margin: auto 0; max-width: 640px; min-height: var(--login-box); box-sizing: border-box; }}
-.login-brand .eyebrow {{ font-family: {mono}; font-size: 15px; letter-spacing: .1em; color: {L['amber']}; text-transform: uppercase; }}
-.login-brand .t {{ color: #fff; font-size: clamp(34px, 3vw, 54px); font-weight: 800; line-height: 1.12; margin: 18px 0 20px; letter-spacing: -0.02em; }}
-.login-brand .d {{ color: {L['muted']}; font-size: 18px; line-height: 1.65; margin-bottom: 40px; }}
-.login-brand .curves {{ overflow: visible; filter: drop-shadow(0 0 18px rgba(59,130,246,.35)); }}
+.login-brand {{ height: 100%; min-height: 470px; box-sizing: border-box; padding: 36px 35px 38px;
+                display: flex; flex-direction: column; border: 1px solid {SB['border']}; border-radius: 14px 0 0 14px;
+                background: linear-gradient(180deg, {SB['bg']} 0%, {SB['bg2']} 100%); }}
+.login-brand .t {{ color: #fff; font-size: 28px; font-weight: 800; line-height: 34px; letter-spacing: -0.01em;
+                   margin: 18px 0 15px; }}
+.login-brand .d {{ color: {SB['muted']}; font-size: 15px; line-height: 23px; max-width: 540px; }}
+.login-brand .foot {{ margin-top: auto; padding-top: 16px; color: {SB['faint']}; font-size: 13px; line-height: 16px; }}
 
 /* right: form */
-.st-key-login_form {{ max-width: 540px; width: 100%; margin: 0 auto; padding: 0 32px !important; box-sizing: border-box;
-                      min-height: var(--login-box); justify-content: flex-start; }}
-.st-key-login_form .eyebrow {{ font-family: {mono}; font-size: 15px; letter-spacing: .1em; color: {L['blue_text']};
-                               text-transform: uppercase; }}
-.st-key-login_form h2 {{ font-size: 42px; font-weight: 800; color: {L['text']}; margin: 14px 0 10px; padding: 0;
-                         line-height: 1.12; letter-spacing: -0.02em; }}
-.st-key-login_form .sub {{ color: {L['muted']}; font-size: 17px; line-height: 1.6; margin-bottom: 10px; }}
-.st-key-login_form [data-testid="stWidgetLabel"] p {{ font-family: {mono}; font-size: 13px !important; letter-spacing: .1em;
-                                                       text-transform: uppercase; color: #C9D3E1; font-weight: 500; }}
-.st-key-login_form [data-testid="stTextInputRootElement"] {{ height: 52px; }}
-.st-key-login_form [data-testid="stTextInputRootElement"] input {{ font-size: 16px; }}
-.st-key-login_form [data-testid="stTextInputRootElement"] {{ background: {L['input']} !important;
-    border: 1px solid {L['line']} !important; border-radius: 8px; transition: border-color .15s, box-shadow .15s; }}
-.st-key-login_form [data-testid="stTextInputRootElement"]:focus-within {{ border-color: {L['blue']} !important;
-    box-shadow: 0 0 0 1px {L['blue']}, 0 0 16px rgba(59,130,246,.45); }}
+.st-key-login_form {{ padding: 40px 33px 33px !important; box-sizing: border-box; }}
+.st-key-login_form h2 {{ font-size: 28px; font-weight: 600; color: {L['text']}; margin: 0 0 14px; padding: 0;
+                         line-height: 34px; letter-spacing: -0.005em; }}
+.st-key-login_form .sub {{ color: {L['text']}; opacity: .6; font-size: 14px; line-height: 17px; margin-bottom: 20px; }}
+.st-key-login_form [data-testid="stWidgetLabel"] p {{ font-size: 14px !important; color: {L['text']}; font-weight: 400; }}
+.st-key-login_form [data-testid="stTextInputRootElement"] {{ height: 40px; background: {L['input']} !important;
+    border: 1px solid {L['input_border']} !important; border-radius: 8px; }}
+.st-key-login_form [data-testid="stTextInputRootElement"]:focus-within {{ border-color: {L['accent']} !important; }}
 .st-key-login_form [data-testid="stTextInputRootElement"] * {{ background-color: transparent !important; border-color: transparent !important; }}
-.st-key-login_form [data-testid="stTextInputRootElement"] input {{ font-family: {mono}; color: {L['text']};
-    -webkit-text-fill-color: {L['text']}; caret-color: {L['blue']}; }}
+.st-key-login_form [data-testid="stTextInputRootElement"] input {{ font-size: 14px; color: {L['text']};
+    -webkit-text-fill-color: {L['text']}; caret-color: {L['accent']}; }}
 .st-key-login_form [data-testid="stTextInputRootElement"] input:-webkit-autofill {{
     -webkit-box-shadow: 0 0 0 40px {L['input']} inset !important; }}
-.st-key-login_form [data-testid="stTextInputRootElement"] button {{ color: {L['muted']} !important; }}
+.st-key-login_form [data-testid="stTextInputRootElement"] button {{ color: {L['text']} !important; }}
 .st-key-login_form [data-testid="InputInstructions"] {{ color: {L['faint']}; }}
-.st-key-login_form [data-testid="stFormSubmitButton"] button {{ background: linear-gradient(180deg, #4C8DFF, {L['blue']}) !important;
-    border: 0 !important; color: #fff !important; min-height: 54px; font-size: 17px;
-    box-shadow: 0 0 0 1px rgba(96,165,250,.35), 0 6px 22px rgba(59,130,246,.45); }}
+.st-key-login_form [data-testid="stFormSubmitButton"] button {{ background: {L['accent']} !important;
+    border: 1px solid {L['accent']} !important; color: #fff !important; min-height: 46px; border-radius: 8px; }}
 .st-key-login_form [data-testid="stFormSubmitButton"] button:hover {{ filter: brightness(1.08); }}
-.st-key-login_form [data-testid="stFormSubmitButton"] button p {{ color: #fff !important; font-weight: 600; }}
+.st-key-login_form [data-testid="stFormSubmitButton"] button p {{ color: #fff !important; font-size: 14px; font-weight: 400; }}
 .st-key-login_form .stButton button[kind="tertiary"] {{ min-height: 0; padding: 0; background: transparent !important; border: 0; }}
-.st-key-login_form .stButton button[kind="tertiary"] p {{ color: {L['blue_text']}; font-weight: 500; font-size: 16px; }}
+.st-key-login_form .stButton button[kind="tertiary"] p {{ color: {L['accent_text']}; font-weight: 500; font-size: 14px; }}
 .st-key-login_form .stButton button[kind="tertiary"]:hover p {{ text-decoration: underline; }}
-.login-note {{ display: flex; gap: 12px; padding: 16px 18px; border-radius: 8px; background: rgba(37,99,235,.10);
-               border: 1px solid rgba(59,130,246,.45); color: #DCE4F2; font-size: 15px; line-height: 1.55; }}
-.login-note svg {{ flex: 0 0 18px; margin-top: 1px; }}
-.login-foot {{ color: {L['faint']}; font-size: 14px; margin-top: 2px; }}
-@media (max-height: 760px) {{ :root {{ --login-box: 0px; }} }}
-@media (max-width: 640px) {{ .login-brand {{ min-height: auto; padding: 32px 24px; }}
-                             .login-brand .top {{ position: static !important; margin-bottom: 24px; }} }}
+.st-key-login_form [data-testid="stAlert"] p {{ font-size: 14px; }}
+@media (max-width: 640px) {{
+    .st-key-login_card [data-testid="stColumn"] {{ min-height: 0; }}
+    .login-brand {{ min-height: 0; border-radius: 14px 14px 0 0; padding: 28px 24px; }}
+    .st-key-login_card [data-testid="stColumn"]:last-child {{ border-left: 1px solid {L['border']}; border-top: 0;
+                                                              border-radius: 0 0 14px 14px; }}
+    .st-key-login_form {{ padding: 28px 24px !important; }} }}
 </style>""", unsafe_allow_html=True)
 
-    brand, form = st.columns([0.5, 0.5], gap=None)
-    brand.markdown(
-        f'<div class="login-brand">{_login_network()}<div class="top">'
-        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" '
-        'stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/>'
-        '<path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/>'
-        '<path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/>'
-        '<path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/></svg>ANTENNA PUF<span>S11 Authentication System</span></div>'
-        '<div class="mid"><div class="eyebrow">Antenna-based physical unclonable function</div>'
-        '<div class="t">The antenna is the credential.</div>'
-        '<div class="d">IoT devices authenticate with the S11 return-loss fingerprint of their own antenna. '
-        'No keys are stored on the device — templates live only on this system.</div>'
-        f'{_login_curves()}</div></div>', unsafe_allow_html=True)
-
     view = st.session_state.setdefault('login_view', 'signin')
+    with st.container(key='login_card'):
+        brand, form = st.columns(2, gap=None)
+    brand.markdown(
+        f'<div class="login-brand"><span style="color:#3B82F6">{icon("antenna", 34)}</span>'
+        '<div class="t">Antenna PUF<br>Authentication System</div>'
+        '<div class="d">IoT devices are authenticated by the S11 return-loss fingerprint of their own antenna. '
+        'Operator access is required to enroll antennas and authenticate devices.</div>'
+        f'<div class="foot">Authorised operators only · {len(DB)} antennas enrolled</div></div>',
+        unsafe_allow_html=True)
+
     with form.container(key='login_form'):
         if not OPERATORS:                                   # first run: create the administrator
-            st.markdown('<div class="eyebrow">First-time setup</div><h2>Create administrator</h2>'
+            st.markdown('<h2>Create administrator</h2>'
                         '<div class="sub">No operator accounts exist yet. The first account is the system '
                         'administrator.</div>', unsafe_allow_html=True)
             with st.form('setup', border=False):
@@ -1436,8 +1388,6 @@ section[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [da
             _reset_password()
         else:
             _sign_in()
-        st.markdown(f'<div class="login-foot">{len(DB)} antennas enrolled · Random Forest, '
-                    f'{len(FEATURE_NAMES)} features</div>', unsafe_allow_html=True)
 
 
 def _go(view):
@@ -1445,9 +1395,8 @@ def _go(view):
 
 
 def _sign_in():
-    st.markdown('<div class="eyebrow">Operator console</div><h2>Sign in</h2>'
-                '<div class="sub">Operator access is required to enrol antennas, authenticate devices '
-                'and manage the database.</div>', unsafe_allow_html=True)
+    st.markdown('<h2>Operator sign-in</h2><div class="sub">Sign in with your operator ID to continue.</div>',
+                unsafe_allow_html=True)
     if note := st.session_state.pop('signin_note', None):
         st.info(note)
     locked = st.session_state.get('locked_until', datetime.min) > datetime.now()
@@ -1477,14 +1426,10 @@ def _sign_in():
             if uid in OPERATORS:                         # failed attempts on a real account are kept in its history
                 record('Sign-in failed', 'Wrong password', who=uid); save_db()
             st.error('Operator ID or password is incorrect.')
-    st.markdown('<div class="login-note"><svg width="18" height="18" viewBox="0 0 24 24" fill="#3B82F6">'
-                '<circle cx="12" cy="12" r="11"/><rect x="11" y="10" width="2" height="7" rx="1" fill="#fff"/>'
-                '<circle cx="12" cy="7" r="1.3" fill="#fff"/></svg><div>Enrolment sessions must run in the trusted lab environment '
-                'with the VNA attached. Device verification is automatic.</div></div>', unsafe_allow_html=True)
 
 
 def _forgot_password():
-    st.markdown('<div class="eyebrow">Account recovery</div><h2>Forgot password</h2>'
+    st.markdown('<h2>Forgot password</h2>'
                 '<div class="sub">Enter your operator ID or recovery email. We will email you a 6-digit code '
                 'to reset your password.</div>', unsafe_allow_html=True)
     with st.form('forgot', border=False):
@@ -1520,7 +1465,7 @@ def _forgot_password():
 
 
 def _reset_password():
-    st.markdown('<div class="eyebrow">Account recovery</div><h2>Reset password</h2>'
+    st.markdown('<h2>Reset password</h2>'
                 '<div class="sub">Enter the code from the email and choose a new password.</div>',
                 unsafe_allow_html=True)
     if note := st.session_state.pop('reset_note', None):
