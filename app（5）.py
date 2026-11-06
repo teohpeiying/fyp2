@@ -10,6 +10,7 @@ import smtplib
 from email.message import EmailMessage
 import os
 import pickle
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,7 @@ DB_FILE       = os.path.join(APP_DIR, 'antenna_db.pkl')   # enrolled antennas ar
 DEFAULT_CATEGORIES = ['Dipole', 'ESP32', 'NRF24L01', 'NRF52840', 'UWB']          # dataset folder names
 DEFAULT_CONDITIONS = ['shielded_0', 'shielded_90', 'unshielded_0', 'unshielded_90']
 FEATURE_NAMES = ['f_res', 'S11_min', 'BW', 'mean_s11', 'std_s11', 'S11_max', 'S11_min_val', 'var_s11']
+ENROLL_MEAS   = range(1, 8)   # dataset folder: meas01–meas07 → enrollment; meas08–meas10 kept back as the query set
 
 # Backend decision limits (not shown to the user)
 THETA      = 0.2209   # Layer 1: fallback θ; recalculated from the enrolled data at the equal error rate
@@ -478,6 +480,12 @@ def browse_for_folder():
         st.session_state.browse_note = True
 
 
+def meas_number(f):
+    """The NN in a measNN.csv file (path or uploaded file), or None."""
+    m = re.match(r'meas(\d+)', os.path.basename(getattr(f, 'name', f).replace('\\', '/')).lower())
+    return int(m.group(1)) if m else None
+
+
 def guess_category(name, options):
     return next((c for c in options if name.upper().startswith(c.upper())), None)
 
@@ -756,7 +764,8 @@ def enroll():
 
     with tab_folder:
         st.caption('Enrolls every antenna in the dataset. Expected layout: '
-                   '<folder> / <Category> / <Antenna> / <condition> / measNN.csv — all measurements are used.')
+                   '<folder> / <Category> / <Antenna> / <condition> / measNN.csv — meas01–meas07 are enrolled; '
+                   'meas08–meas10 are kept back for authentication.')
         c_path, c_browse = st.columns([5, 1], vertical_alignment='bottom')
         folder = c_path.text_input('Dataset folder', key='bulk_folder',
                                    placeholder=r'C:\Users\teohp\...\Antenna_PUF_Data')
@@ -798,6 +807,8 @@ def enroll():
                                 if os.path.isdir(d) else []
                             if files:
                                 groups[(cat, ant, cd)] = files
+            groups = {k: [f for f in v if meas_number(f) in ENROLL_MEAS] for k, v in groups.items()}
+            groups = {k: v for k, v in groups.items() if v}
             if groups:
                 bar = st.progress(0.0, 'Reading measurements…')
                 keys = sorted(groups)
@@ -1769,6 +1780,7 @@ st.sidebar.markdown(
     f'{last["result"].title() if last else "—"}</b></div></details></div>', unsafe_allow_html=True)
 if st.sidebar.button('Sign out', icon=':material/logout:', key='signout_sidebar', use_container_width=True):
     confirm_sign_out()
+    
 
 
 
