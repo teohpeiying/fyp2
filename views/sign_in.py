@@ -352,3 +352,4 @@ def confirm_sign_out():
     if c2.button('Sign out', type='primary', use_container_width=True):
         sign_out()
         st.rerun()
+
