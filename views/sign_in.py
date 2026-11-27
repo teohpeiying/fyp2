@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from core import DB, FEATURE_NAMES, OPERATORS, check_password, hash_password, record, save_db
+from core import OPERATORS, check_password, hash_password, record, save_db
 from ui import esc
 
 SESSION_MINUTES = 30      # automatic sign-out after this much inactivity
@@ -213,8 +213,6 @@ section[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [da
             _reset_password()
         else:
             _sign_in()
-        st.markdown(f'<div class="login-foot">{len(DB)} antennas enrolled · Random Forest, '
-                    f'{len(FEATURE_NAMES)} features</div>', unsafe_allow_html=True)
 
 
 def _go(view):
@@ -270,27 +268,39 @@ def _forgot_password():
     st.button('← Back to sign in', type='tertiary', on_click=_go, args=('signin',))
     if not sent:
         return
-    if smtp_config() is None:
-        st.error('Email recovery is not set up on this system. Ask an administrator to reset your password.')
+    if not who.strip():
+        st.error('Enter your operator ID or recovery email.')
         return
     uid = find_operator(who)
     acct = OPERATORS.get(uid) if uid else None
-    if acct and acct.get('email'):
-        code = f'{secrets.randbelow(10 ** 6):06d}'
-        try:
-            send_email(acct['email'], 'Antenna PUF · password reset code',
-                       f'Hello {acct["name"]},\n\nYour password reset code is: {code}\n\n'
-                       f'It expires in {RESET_MINUTES} minutes. If you did not ask for this, ignore this email.')
-        except Exception as e:
-            st.error(f'Could not send the email ({type(e).__name__}). Check the SMTP settings or try again later.')
-            return
-        acct['reset'] = {'code': hash_password(code), 'tries': 0,
-                         'expires': (datetime.now() + pd.Timedelta(minutes=RESET_MINUTES)).isoformat()}
-        record('Requested password reset', 'Reset code emailed', who=uid)
-        save_db()
-    # Same answer whether or not the account exists, so the form cannot be used to discover operator IDs
+    if acct is None:
+        if '@' in who:
+            st.error(f'"{who.strip()}" is not listed as a recovery email for any operator. '
+                     'Check the spelling, or enter your operator ID instead.')
+        else:
+            st.error(f'No operator found with the ID "{who.strip()}". Check the spelling and try again.')
+        return
+    if not acct.get('email'):
+        st.warning(f'Operator {uid} has no recovery email listed, so a reset code cannot be sent. '
+                   'Ask an administrator to reset your password.')
+        return
+    if smtp_config() is None:
+        st.error('Email recovery is not set up on this system. Ask an administrator to reset your password.')
+        return
+    code = f'{secrets.randbelow(10 ** 6):06d}'
+    try:
+        send_email(acct['email'], 'Antenna PUF · password reset code',
+                   f'Hello {acct["name"]},\n\nYour password reset code is: {code}\n\n'
+                   f'It expires in {RESET_MINUTES} minutes. If you did not ask for this, ignore this email.')
+    except Exception as e:
+        st.error(f'Could not send the email ({type(e).__name__}). Check the SMTP settings or try again later.')
+        return
+    acct['reset'] = {'code': hash_password(code), 'tries': 0,
+                     'expires': (datetime.now() + pd.Timedelta(minutes=RESET_MINUTES)).isoformat()}
+    record('Requested password reset', 'Reset code emailed', who=uid)
+    save_db()
     st.session_state.reset_uid = uid
-    st.session_state.reset_note = ('If that account has a recovery email, a 6-digit code has been sent to it. '
+    st.session_state.reset_note = (f'A 6-digit code has been sent to the recovery email for {uid}. '
                                    f'The code expires in {RESET_MINUTES} minutes.')
     _go('reset')
     st.rerun()

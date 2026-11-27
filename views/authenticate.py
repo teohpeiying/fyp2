@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from core import CATEGORIES, CONDITIONS, DB, LOG, authenticate, extract_features, load_csv, record, save_db
-from ui import COL, PANEL_H, bar_list, esc, icon, kv_block, page_header, pill, plot_s11
+from ui import COL, PANEL_H, bar_list, esc, icon, kv_block, page_header, plot_s11
 
 def authenticate_page():
     page_header('Authenticate Device', 'Upload one S11 measurement from the device to verify its identity.')
@@ -83,12 +83,6 @@ def authenticate_page():
         if entry.get('curve') is not None:
             curves.append((*entry['curve'], f'Enrolled · {name} ({res["condition"]})', COL['curve2']))
         plot_s11(curves, None, size=(11, 3.4))
-
-    # Backend detail — collapsed; delete this block to hide it completely
-    with st.expander('Technical details'):
-        for step, passed, detail in res['steps']:
-            st.markdown(f'{pill("PASS", "ok") if passed else pill("FAIL", "bad")} &nbsp; **{step}** — {esc(detail)}',
-                        unsafe_allow_html=True)
 
     LOG.append({'time': now.strftime('%Y-%m-%d %H:%M:%S'), 'file': query_file.name,
                 'operator': st.session_state.get('operator', {}).get('id', ''),

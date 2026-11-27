@@ -117,7 +117,23 @@ def apply_style():
     section[data-testid="stSidebar"] {{ background: linear-gradient(180deg, {SB['bg']} 0%, {SB['bg2']} 100%);
                                          border-right: 1px solid {SB['border']}; }}
     section[data-testid="stSidebar"][aria-expanded="true"] {{ min-width: 336px !important; max-width: 336px !important; }}
-    .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-band .crumb {{ padding-left: 270px; }}
+    .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-band .crumb,
+    .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-crumb {{ padding-left: 270px; }}
+    /* Breadcrumb: Dashboard link · / · current page */
+    .st-key-crumb {{ height: 40px; flex-wrap: nowrap !important; }}
+    .st-key-crumb > div {{ width: auto !important; flex: 0 0 auto !important; }}
+    .st-key-crumb [data-testid="stPageLink"] a {{ padding: 6px 4px 6px 8px !important; margin: 0 !important; border-radius: 8px; transition: background-color .2s ease; }}
+    .st-key-crumb [data-testid="stPageLink"] a, .st-key-crumb [data-testid="stPageLink"] a * {{
+        font-size: 15px !important; line-height: 1.4 !important; font-weight: 500 !important; }}
+    .st-key-crumb [data-testid="stPageLink"] a p, .st-key-crumb [data-testid="stPageLink"] a span {{
+        color: {COL['muted']} !important; transition: color .2s ease; }}
+    .st-key-crumb .crumb, .st-key-crumb .crumb * {{ font-size: 15px !important; line-height: 1.4 !important;
+        font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important; }}
+    .st-key-crumb [data-testid="stPageLink"] a:hover {{ background: {COL['panel2']}; }}
+    .st-key-crumb [data-testid="stPageLink"] a:hover p, .st-key-crumb [data-testid="stPageLink"] a:hover span {{ color: {COL['text']} !important; }}
+    .st-key-crumb .crumb {{ padding-left: 0 !important; }}
+    .st-key-crumb .crumb span {{ margin: 0 20px 0 0; }}
+    .st-key-crumb {{ gap: 0 !important; }}
     .st-key-band .date svg {{ flex-shrink: 0; }}
     /* Account page: "My account" and "Change password" boxes share one height */
     .st-key-acct_me .kv, .st-key-acct_pw [data-testid="stForm"] {{ height: 372px; box-sizing: border-box; }}
@@ -142,6 +158,14 @@ def apply_style():
     [data-testid="stSidebarHeader"] {{ height: 72px; min-height: 72px; padding-top: 0 !important; padding-bottom: 0 !important;
                                        margin-bottom: 0.6rem; align-items: center; box-sizing: border-box; }}
     img[data-testid="stSidebarLogo"], img[data-testid="stLogo"] {{ height: 2.4rem; max-width: 100%; }}
+    /* logo spans exactly the width of the navigation buttons below it (12px inset, 251px wide) */
+    img[data-testid="stSidebarLogo"] {{ margin-left: 12px; width: 251px; height: auto; max-width: none; }}
+    /* sidebar collapsed: the logo in the page header starts where the page content starts (40px) */
+    img[data-testid="stHeaderLogo"] {{ margin-left: 24px; }}
+    /* the « collapse-sidebar arrow is always shown, not only while hovering over the sidebar */
+    [data-testid="stSidebarCollapseButton"] {{ visibility: visible !important; }}
+    [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"] {{ color: {SB['muted']} !important; transition: color .2s ease; }}
+    [data-testid="stSidebarCollapseButton"] button:hover [data-testid="stIconMaterial"] {{ color: {SB['text']} !important; }}
     [data-testid="stSidebarNavItems"] {{ padding: 14px 12px 0 12px; }}
     [data-testid="stSidebarNavItems"] li {{ margin-bottom: 8px; }}
     [data-testid="stSidebarNavLink"] {{ min-height: 54px; padding: 0 16px !important; gap: 14px; border-radius: 10px;
@@ -157,6 +181,26 @@ def apply_style():
     [data-testid="stSidebarNavLink"][aria-current="page"] p {{ color: #FFFFFF; font-weight: 600; }}
     [data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] {{ color: #FFFFFF; }}
     [data-testid="stSidebarNavSeparator"] {{ display: none; }}
+
+    /* ── Smooth navigation ── */
+    [data-testid="stSidebarNavLink"] {{ transition: background-color .25s ease, border-color .25s ease,
+                                                    box-shadow .3s ease, transform .2s ease; }}
+    [data-testid="stSidebarNavLink"] p,
+    [data-testid="stSidebarNavLink"] [data-testid="stIconMaterial"] {{ transition: color .25s ease; }}
+    [data-testid="stSidebarNavLink"]:hover {{ transform: translateX(3px); }}
+    [data-testid="stSidebarNavLink"]:active {{ transform: scale(.98); }}
+    [data-testid="stSidebarNavLink"][aria-current="page"] {{ animation: navActive .35s ease-out; }}
+    @keyframes navActive {{ from {{ opacity: .5; transform: translateX(-6px); box-shadow: none; }}
+                            to   {{ opacity: 1;  transform: none; }} }}
+    /* New page content fades in; content waiting to be replaced dims gently instead of flashing grey */
+    [data-testid="stMainBlockContainer"] [data-testid="stElementContainer"] {{ animation: pageIn .3s ease-out; }}
+    @keyframes pageIn {{ from {{ opacity: 0; transform: translateY(6px); }} to {{ opacity: 1; transform: none; }} }}
+    [data-testid="stMainBlockContainer"] [data-stale="true"] {{ opacity: .7 !important; transition: opacity .3s ease .15s; }}
+    @media (prefers-reduced-motion: reduce) {{
+        [data-testid="stSidebarNavLink"], [data-testid="stMainBlockContainer"] [data-testid="stElementContainer"] {{
+            animation: none !important; transition: none !important; }}
+        [data-testid="stSidebarNavLink"]:hover {{ transform: none; }}
+    }}
     .status {{ margin: 18px 12px 0; padding: 16px 18px; border: 1px solid {SB['border']}; border-radius: 12px;
                background: {SB['panel']}; font-size: 14px; }}
     .status .h {{ display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-weight: 600; }}
@@ -440,13 +484,14 @@ def confirm_dialog(message, action, button='Delete', note=None):
 
 # ── Sidebar: logo, navigation, system status ───────────────────────────────
 def logo(text_color, tag):
-    path = os.path.join(tempfile.gettempdir(), f'antenna_puf_logo_v3_{tag}.svg')
+    # viewBox is cropped to the drawing and the text has a fixed length, so the logo's ends are exact on any font
+    path = os.path.join(tempfile.gettempdir(), f'antenna_puf_logo_v6_{tag}.svg')
     with open(path, 'w', encoding='utf-8') as fh:
-        fh.write('<svg xmlns="http://www.w3.org/2000/svg" width="250" height="36" viewBox="0 0 250 36" fill="none">'
+        fh.write('<svg xmlns="http://www.w3.org/2000/svg" width="220" height="36" viewBox="1 0 220 36" fill="none">'
                  '<g stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
                  'transform="translate(1 4) scale(1.15)"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/>'
                  '<circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/>'
                  '<path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/></g>'
                  f'<text x="40" y="25" fill="{text_color}" font-family="Inter, Segoe UI, Arial, sans-serif" '
-                 'font-size="20" font-weight="700">Antenna PUF Auth</text></svg>')
+                 'font-size="19" font-weight="700" textLength="180" lengthAdjust="spacing">Antenna PUF Auth</text></svg>')
     return path

@@ -18,8 +18,7 @@ def enroll():
 
     with tab_folder:
         st.caption('Enrolls every antenna in the dataset. Expected layout: '
-                   '<folder> / <Category> / <Antenna> / <condition> / measNN.csv — meas01–meas07 are enrolled; '
-                   'meas08–meas10 are kept back for authentication.')
+                   '<folder> / <Category> / <Antenna> / <condition> / measNN.csv')
         c_path, c_browse = st.columns([5, 1], vertical_alignment='bottom')
         folder = c_path.text_input('Dataset folder', key='bulk_folder',
                                    placeholder=r'C:\Users\teohp\...\Antenna_PUF_Data')

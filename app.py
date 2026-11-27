@@ -67,7 +67,10 @@ initials = ''.join(w[0] for w in me['name'].split()[:2]).upper()
 now = datetime.now()
 with st.container(key='band'):
     c_crumb, c_date, c_acct, c_menu = st.columns([5, 2.1, 2.1, 0.45], vertical_alignment='center', gap='small')
-    c_crumb.markdown(f'<div class="crumb">Dashboard<span>/</span><b>{esc(pg.title)}</b></div>', unsafe_allow_html=True)
+    # Breadcrumb: "Dashboard" is a link back to Overview
+    with c_crumb.container(key='crumb', horizontal=True, vertical_alignment='center', gap=None):
+        st.page_link(PAGES['home'], label='Dashboard')
+        st.markdown(f'<div class="crumb"><span>/</span><b>{esc(pg.title)}</b></div>', unsafe_allow_html=True)
     c_date.markdown(f'<div class="date">{icon("calendar", 20)}{now:%a, %d %b %Y} &nbsp;•&nbsp; {now:%H:%M}</div>',
                     unsafe_allow_html=True)
     c_acct.markdown(f'<div class="acct"><div class="av">{esc(initials)}</div><div class="who"><b>{esc(me["name"])}</b>'
