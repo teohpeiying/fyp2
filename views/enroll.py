@@ -21,7 +21,7 @@ def enroll():
                    '<folder> / <Category> / <Antenna> / <condition> / measNN.csv')
         c_path, c_browse = st.columns([5, 1], vertical_alignment='bottom')
         folder = c_path.text_input('Dataset folder', key='bulk_folder',
-                                   placeholder=r'C:\Users\teohp\...\Antenna_PUF_Data')
+                                   placeholder=r'C:\Users\username\...\Antenna_PUF_Data')
         c_browse.button('Browse…', icon=':material/folder_open:', on_click=browse_for_folder, use_container_width=True,
                         help='Choose the dataset folder in a folder window instead of typing its path.')
         if st.session_state.pop('browse_note', None):
