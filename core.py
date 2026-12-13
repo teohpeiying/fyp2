@@ -11,6 +11,7 @@ import subprocess
 import sys
 from datetime import datetime
 from io import StringIO
+from urllib.parse import urlparse
 
 import numpy as np
 import pandas as pd
@@ -108,6 +109,13 @@ def find_dataset_root(path):
         if parent == p:
             return None
         p = parent
+
+
+def is_local():
+    """True when the browser is on the same computer as the app (opened through localhost), so the app can read
+    that computer's folders. False on a server such as Streamlit Cloud, or when opened from another computer."""
+    host = urlparse('//' + (st.context.headers.get('Host') or '')).hostname or ''
+    return host in ('localhost', '127.0.0.1', '::1')
 
 
 def browse_for_folder():

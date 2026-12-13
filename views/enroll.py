@@ -9,7 +9,7 @@ import streamlit as st
 
 from core import (CATEGORIES, CONDITIONS, DATASET_CATEGORIES, DATASET_CONDITIONS, DB, ENROLL_MEAS, FEATURE_NAMES,
                   add_option, browse_for_folder, check_option_name, enrol, extract_features, find_dataset_root,
-                  guess_category, load_csv, meas_number, record, save_db)
+                  guess_category, is_local, load_csv, meas_number, record, save_db)
 from ui import COL, page_header, pick_or_add, plot_s11
 
 def enroll():
@@ -19,19 +19,29 @@ def enroll():
     with tab_folder:
         st.caption('Enrolls every antenna in the dataset. Expected layout: '
                    '<folder> / <Category> / <Antenna> / <condition> / measNN.csv')
-        c_path, c_browse = st.columns([5, 1], vertical_alignment='bottom')
-        folder = c_path.text_input('Dataset folder', key='bulk_folder',
-                                   placeholder=r'C:\Users\username\...\Antenna_PUF_Data')
-        c_browse.button('Browse…', icon=':material/folder_open:', on_click=browse_for_folder, use_container_width=True,
-                        help='Choose the dataset folder in a folder window instead of typing its path.')
-        if st.session_state.pop('browse_note', None):
-            st.warning('The folder window could not be opened on this computer. Type or paste the folder path instead.')
-        root = find_dataset_root(folder) if folder else None
-        if folder and root:
-            n_ant = sum(len([a for a in os.listdir(os.path.join(root, c)) if os.path.isdir(os.path.join(root, c, a))])
-                        for c in DATASET_CATEGORIES if os.path.isdir(os.path.join(root, c)))
-            st.caption(f'Dataset found: {root} · {n_ant} antennas')
-        picked = None
+        folder = root = picked = None
+        if is_local():
+            # The app runs on this computer: read the dataset straight from its disk
+            c_path, c_browse = st.columns([5, 1], vertical_alignment='bottom')
+            folder = c_path.text_input('Dataset folder', key='bulk_folder',
+                                       placeholder=r'C:\Users\username\...\Antenna_PUF_Data')
+            c_browse.button('Browse…', icon=':material/folder_open:', on_click=browse_for_folder,
+                            use_container_width=True,
+                            help='Choose the dataset folder in a folder window instead of typing its path.')
+            if st.session_state.pop('browse_note', None):
+                st.warning('The folder window could not be opened on this computer. Type or paste the folder path instead.')
+            root = find_dataset_root(folder) if folder else None
+            if folder and root:
+                n_ant = sum(len([a for a in os.listdir(os.path.join(root, c)) if os.path.isdir(os.path.join(root, c, a))])
+                            for c in DATASET_CATEGORIES if os.path.isdir(os.path.join(root, c)))
+                st.caption(f'Dataset found: {root} · {n_ant} antennas')
+        else:
+            # The app runs on a server (e.g. Streamlit Cloud), which cannot see this computer's folders:
+            # the browser uploads the chosen folder instead, keeping each file's path inside it
+            picked = st.file_uploader('Dataset folder', type=['csv'], accept_multiple_files='directory',
+                                      key='bulk_upload',
+                                      help='Choose the dataset folder (the one containing Dipole, ESP32, …) or one '
+                                           'category folder. Large folders take a while to upload.')
         c1, c2, _, _ = st.columns(4, vertical_alignment='bottom')
         cond = c1.selectbox('Condition', ['All conditions'] + DATASET_CONDITIONS, key='bulk_cond')
         if c2.button('Load folder', type='primary', use_container_width=True) and (picked or folder):
