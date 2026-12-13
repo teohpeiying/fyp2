@@ -162,10 +162,8 @@ def apply_style():
     img[data-testid="stSidebarLogo"] {{ margin-left: 12px; width: 251px; height: auto; max-width: none; }}
     /* sidebar collapsed: the logo in the page header starts where the page content starts (40px) */
     img[data-testid="stHeaderLogo"] {{ margin-left: 24px; }}
-    /* the « collapse-sidebar arrow is always shown, not only while hovering over the sidebar */
-    [data-testid="stSidebarCollapseButton"] {{ visibility: visible !important; }}
-    [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"] {{ color: {SB['muted']} !important; transition: color .2s ease; }}
-    [data-testid="stSidebarCollapseButton"] button:hover [data-testid="stIconMaterial"] {{ color: {SB['text']} !important; }}
+    /* the sidebar cannot be collapsed: the « collapse arrow is removed */
+    [data-testid="stSidebarCollapseButton"] {{ display: none !important; }}
     [data-testid="stSidebarNavItems"] {{ padding: 14px 12px 0 12px; }}
     [data-testid="stSidebarNavItems"] li {{ margin-bottom: 8px; }}
     [data-testid="stSidebarNavLink"] {{ min-height: 54px; padding: 0 16px !important; gap: 14px; border-radius: 10px;
@@ -485,7 +483,7 @@ def confirm_dialog(message, action, button='Delete', note=None):
 # ── Sidebar: logo, navigation, system status ───────────────────────────────
 def logo(text_color, tag):
     # viewBox is cropped to the drawing and the text has a fixed length, so the logo's ends are exact on any font
-    path = os.path.join(tempfile.gettempdir(), f'antenna_puf_logo_v6_{tag}.svg')
+    path = os.path.join(tempfile.gettempdir(), f'antenna_puf_logo_v8_{tag}.svg')
     with open(path, 'w', encoding='utf-8') as fh:
         fh.write('<svg xmlns="http://www.w3.org/2000/svg" width="220" height="36" viewBox="1 0 220 36" fill="none">'
                  '<g stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
@@ -493,5 +491,5 @@ def logo(text_color, tag):
                  '<circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/>'
                  '<path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/></g>'
                  f'<text x="40" y="25" fill="{text_color}" font-family="Inter, Segoe UI, Arial, sans-serif" '
-                 'font-size="19" font-weight="700" textLength="180" lengthAdjust="spacing">Antenna PUF Auth</text></svg>')
+                 'font-size="15" font-weight="700" textLength="142" lengthAdjust="spacing">Antenna PUF Auth</text></svg>')
     return path
